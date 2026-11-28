@@ -143,6 +143,10 @@ async function iniciarNuvem() {
     if (!snap.exists) return;
     try { juntarHist(lerHist(snap.data())); renderEuro(); } catch (e) { registarErro("hist-snap", e); }
   }, (err) => registarErro("hist-sub", err));
+  db.doc("fin/stats").onSnapshot((snap) => {
+    if (!snap.exists) return;
+    try { const d = snap.data(); vdStats = JSON.parse(d.json || "{}"); vdLido = Date.now(); if (viewAtual === "vendas") renderVendas(); } catch (e) { registarErro("stats-snap", e); }
+  }, (err) => registarErro("stats-sub", err));
   db.doc("fin/cambio").onSnapshot((snap) => {
     if (!snap.exists) return;
     const c = JSON.parse(JSON.stringify(snap.data())), v = Number(c.valor);
@@ -1650,6 +1654,8 @@ const VD_USO = [
 ];
 let vdPeriodo = "month", vdStats = null, vdLido = 0;
 async function lerStats() {
+  // No claude.ai a página não pode ir à internet: os números chegam pela nuvem do app (fin/stats).
+  if (NO_CLAUDE) { if (vdStats) return vdStats; throw new Error("ainda sem números na nuvem"); }
   if (vdStats && Date.now() - vdLido < 5 * 60000) return vdStats;
   let ultimo;
   for (const url of VD_FONTES) {
@@ -1670,13 +1676,13 @@ async function renderVendas() {
   if (!vdStats) { $("vd-estado").textContent = "A carregar…"; $("vd-funil").innerHTML = vdCartoes(VD_FUNIL, []); $("vd-uso").innerHTML = vdCartoes(VD_USO, []); }
   let st;
   try { st = await lerStats(); }
-  catch (e) { $("vd-estado").textContent = `Não consegui ler as estatísticas (${e.message}). Tente daqui a pouco.`; return; }
+  catch (e) { $("vd-estado").textContent = NO_CLAUDE ? "Ainda sem números: chegam com a próxima atualização da tarefa." : `Não consegui ler as estatísticas (${e.message}). Tente daqui a pouco.`; return; }
   if (viewAtual !== "vendas") return;
   const d = (st.periodos || {})[per] || {};
   $("vd-funil").innerHTML = vdCartoes(VD_FUNIL, VD_FUNIL.map(x => d[x.p] ?? 0));
   $("vd-uso").innerHTML = vdCartoes(VD_USO, VD_USO.map(x => d[x.p] ?? 0));
   const quando = st.atualizado ? new Date(st.atualizado).toLocaleString("pt-PT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
-  $("vd-estado").textContent = `Números de ${quando} · atualizam sozinhos de hora a hora.`;
+  $("vd-estado").textContent = `Números de ${quando} · atualizados pela tarefa automática.`;
 }
 $("vd-periodos").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-p]"); if (!b) return;
