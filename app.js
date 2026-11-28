@@ -1355,7 +1355,7 @@ function mostrarView(v) {
   viewAtual = v;
   document.querySelectorAll(".view").forEach(s => (s.hidden = s.id !== `view-${v}`));
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.view === v));
-  $("monthbar").hidden = v === "metas" || v === "dados";
+  $("monthbar").hidden = v === "metas" || v === "dados" || v === "vendas";
   render();
   window.scrollTo({ top: 0 });
 }
@@ -1367,6 +1367,7 @@ function render() {
   if (viewAtual === "lancamentos") renderLancamentos();
   if (viewAtual === "metas") renderMetas();
   if (viewAtual === "dados") renderDados();
+  if (viewAtual === "vendas") renderVendas();
 }
 
 /* ---------- Login ---------- */
@@ -1627,3 +1628,57 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("pageshow", (e) => { if (e.persisted && desbloqueado) bloquear(); });
 if (!String(state.config.cambio?.data || "").startsWith(hojeISO()) && state.config.cambio?.fonte !== "manual") atualizarCambio(false);
+
+
+/* ---------- Vendas: contador do Zazzou's Finance (GoatCounter) ----------
+   Lê os totais públicos do contador (sem chave). Requer, no GoatCounter,
+   Settings → "Allow adding visitor counts on your website". */
+const GC_BASE = "https://zazzou.goatcounter.com";
+const VD_FUNIL = [
+  { p: "/zazzous-finance/comprar.html", nome: "Visitas à página de venda", nota: "pessoas que abriram o comprar.html" },
+  { p: "/ativar", nome: "Chegaram ao ecrã do token", nota: "abriram o link do app sem token" },
+  { p: "token-ativado", nome: "Tokens ativados", nota: "ativações com sucesso" },
+  { p: "/zazzous-finance/manual.html", nome: "Visitas ao manual", nota: "" },
+];
+const VD_USO = [
+  { p: "/app", nome: "Uso do app", nota: "aberturas (1 por aparelho por dia)" },
+  { p: "clique-instalar", nome: "Tocaram em Baixar app", nota: "" },
+  { p: "app-instalado", nome: "Instalaram (Android/PC)", nota: "o iPhone não avisa" },
+];
+let vdPeriodo = "month", vdCache = {};
+async function gcConta(path, periodo) {
+  const k = path + "|" + periodo;
+  if (vdCache[k] && Date.now() - vdCache[k].t < 10 * 60000) return vdCache[k].v;
+  const q = periodo ? `?start=${periodo}` : "";
+  const r = await fetch(`${GC_BASE}/counter/${encodeURIComponent(path)}.json${q}`, { cache: "no-store" });
+  let v;
+  if (r.status === 404) v = 0;
+  else if (!r.ok) throw new Error("HTTP " + r.status);
+  else v = parseInt(String((await r.json()).count || "0").replace(/\D/g, ""), 10) || 0;
+  vdCache[k] = { v, t: Date.now() };
+  return v;
+}
+function vdCartoes(lista, valores) {
+  return lista.map((x, i) => `<div class="kpi"><span>${esc(x.nome)}</span><strong>${valores[i] == null ? "—" : valores[i].toLocaleString("pt-PT")}</strong><small>${esc(x.nota)}</small></div>`).join("");
+}
+async function renderVendas() {
+  $("vd-periodos").querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.p === vdPeriodo));
+  const per = vdPeriodo, todos = [...VD_FUNIL, ...VD_USO];
+  $("vd-estado").textContent = "A carregar…";
+  $("vd-funil").innerHTML = vdCartoes(VD_FUNIL, []); $("vd-uso").innerHTML = vdCartoes(VD_USO, []);
+  const res = await Promise.allSettled(todos.map(x => gcConta(x.p, per)));
+  if (per !== vdPeriodo || viewAtual !== "vendas") return;
+  const vals = res.map(r => r.status === "fulfilled" ? r.value : null);
+  $("vd-funil").innerHTML = vdCartoes(VD_FUNIL, vals.slice(0, VD_FUNIL.length));
+  $("vd-uso").innerHTML = vdCartoes(VD_USO, vals.slice(VD_FUNIL.length));
+  const falhas = res.filter(r => r.status === "rejected").length;
+  const tudoZero = vals.every(v => v === 0);
+  $("vd-estado").innerHTML = falhas === todos.length
+    ? `Não consegui ler o contador. No GoatCounter, ative <b>Settings → Allow adding visitor counts on your website</b> e confirme que o código é <b>zazzou</b>.`
+    : tudoZero ? `Ainda sem registos neste período. Se já houve visitas, confirme que <b>Allow adding visitor counts on your website</b> está ativo no GoatCounter.`
+    : `Atualizado às ${new Date().toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}.` + (falhas ? ` (${falhas} contador(es) sem resposta.)` : "");
+}
+$("vd-periodos").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-p]"); if (!b) return;
+  vdPeriodo = b.dataset.p; renderVendas();
+});

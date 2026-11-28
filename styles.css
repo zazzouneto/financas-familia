@@ -396,3 +396,11 @@ details.plano tr.pago td { opacity: .5; }
 .privado .euro-card svg text { filter: none; }
 .privado #app-section input[type=number] { filter: blur(5px); }
 .login-card input[hidden] { display: none; }
+
+/* Vendas (contador GoatCounter do Zazzou's Finance) */
+.vd-periodos { display: flex; gap: 4px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 3px; }
+.vd-periodos button { border: none; background: none; color: var(--muted); font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 7px; cursor: pointer; }
+.vd-periodos button.active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.vd-sec { margin: 22px 2px 10px; font-size: 14px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.vd-kpis .kpi strong { font-size: 28px; }
+.vd-kpis .kpi small { color: var(--muted); }
