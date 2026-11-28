@@ -1633,7 +1633,10 @@ if (!String(state.config.cambio?.data || "").startsWith(hojeISO()) && state.conf
 /* ---------- Vendas: contador do Zazzou's Finance (GoatCounter) ----------
    Lê os totais públicos do contador (sem chave). Requer, no GoatCounter,
    Settings → "Allow adding visitor counts on your website". */
-const GC_BASE = "https://zazzou.goatcounter.com";
+const GC_PAINEL = "https://zazzou.goatcounter.com";
+// Os números são recolhidos de hora a hora por uma tarefa do GitHub (repo zazzous-finance → stats.json).
+const VD_FONTES = ["https://raw.githubusercontent.com/zazzouneto/zazzous-finance/main/stats.json",
+                   "https://zazzouneto.github.io/zazzous-finance/stats.json"];
 const VD_FUNIL = [
   { p: "/zazzous-finance/comprar.html", nome: "Visitas à página de venda", nota: "pessoas que abriram o comprar.html" },
   { p: "/ativar", nome: "Chegaram ao ecrã do token", nota: "abriram o link do app sem token" },
@@ -1645,48 +1648,35 @@ const VD_USO = [
   { p: "clique-instalar", nome: "Tocaram em Baixar app", nota: "" },
   { p: "app-instalado", nome: "Instalaram (Android/PC)", nota: "o iPhone não avisa" },
 ];
-let vdPeriodo = "month", vdCache = {};
-async function gcConta(path, periodo) {
-  const k = path + "|" + periodo;
-  if (vdCache[k] && Date.now() - vdCache[k].t < 10 * 60000) return vdCache[k].v;
-  const q = periodo ? `?start=${periodo}` : "";
-  let r;
-  try { r = await fetch(`${GC_BASE}/counter/${encodeURIComponent(path)}.json${q}`, { cache: "no-store" }); }
-  catch (e) { const er = new Error("rede"); er.tipo = "rede"; throw er; }
-  let v;
-  if (r.status === 404) v = 0;
-  else if (!r.ok) { const er = new Error("HTTP " + r.status); er.tipo = "http"; er.status = r.status; throw er; }
-  else v = parseInt(String((await r.json()).count || "0").replace(/\D/g, ""), 10) || 0;
-  vdCache[k] = { v, t: Date.now() };
-  return v;
-}
-async function gcDiagnostico() {
-  try {
-    const r = await fetch(`${GC_BASE}/counter/TOTAL.json`, { cache: "no-store" });
-    let corpo = ""; try { corpo = (await r.text()).slice(0, 120); } catch (e) {}
-    return `TOTAL → HTTP ${r.status} ${corpo ? "· " + corpo : ""}`;
-  } catch (e) { return `TOTAL → bloqueado antes de chegar ao GoatCounter (${e.name}: ${e.message})`; }
+let vdPeriodo = "month", vdStats = null, vdLido = 0;
+async function lerStats() {
+  if (vdStats && Date.now() - vdLido < 5 * 60000) return vdStats;
+  let ultimo;
+  for (const url of VD_FONTES) {
+    try {
+      const r = await fetch(url + "?t=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      vdStats = await r.json(); vdLido = Date.now(); return vdStats;
+    } catch (e) { ultimo = e; }
+  }
+  throw ultimo || new Error("sem resposta");
 }
 function vdCartoes(lista, valores) {
   return lista.map((x, i) => `<div class="kpi"><span>${esc(x.nome)}</span><strong>${valores[i] == null ? "—" : valores[i].toLocaleString("pt-PT")}</strong><small>${esc(x.nota)}</small></div>`).join("");
 }
 async function renderVendas() {
   $("vd-periodos").querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.p === vdPeriodo));
-  const per = vdPeriodo, todos = [...VD_FUNIL, ...VD_USO];
-  $("vd-estado").textContent = "A carregar…";
-  $("vd-funil").innerHTML = vdCartoes(VD_FUNIL, []); $("vd-uso").innerHTML = vdCartoes(VD_USO, []);
-  const res = await Promise.allSettled(todos.map(x => gcConta(x.p, per)));
-  if (per !== vdPeriodo || viewAtual !== "vendas") return;
-  const vals = res.map(r => r.status === "fulfilled" ? r.value : null);
-  $("vd-funil").innerHTML = vdCartoes(VD_FUNIL, vals.slice(0, VD_FUNIL.length));
-  $("vd-uso").innerHTML = vdCartoes(VD_USO, vals.slice(VD_FUNIL.length));
-  const falhas = res.filter(r => r.status === "rejected").length;
-  const erros = [...new Set(res.filter(r => r.status === "rejected").map(r => r.reason?.message || "?"))].join(", ");
-  const tudoZero = vals.every(v => v === 0);
-  $("vd-estado").innerHTML = falhas === todos.length
-    ? `Não consegui ler o contador (${esc(erros)}). Diagnóstico: <code>${esc(await gcDiagnostico())}</code>`
-    : tudoZero ? `Ainda sem registos neste período. Se já houve visitas, confirme que <b>Allow adding visitor counts on your website</b> está ativo no GoatCounter.`
-    : `Atualizado às ${new Date().toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}.` + (falhas ? ` (${falhas} contador(es) sem resposta.)` : "");
+  const per = vdPeriodo || "tudo";
+  if (!vdStats) { $("vd-estado").textContent = "A carregar…"; $("vd-funil").innerHTML = vdCartoes(VD_FUNIL, []); $("vd-uso").innerHTML = vdCartoes(VD_USO, []); }
+  let st;
+  try { st = await lerStats(); }
+  catch (e) { $("vd-estado").textContent = `Não consegui ler as estatísticas (${e.message}). Tente daqui a pouco.`; return; }
+  if (viewAtual !== "vendas") return;
+  const d = (st.periodos || {})[per] || {};
+  $("vd-funil").innerHTML = vdCartoes(VD_FUNIL, VD_FUNIL.map(x => d[x.p] ?? 0));
+  $("vd-uso").innerHTML = vdCartoes(VD_USO, VD_USO.map(x => d[x.p] ?? 0));
+  const quando = st.atualizado ? new Date(st.atualizado).toLocaleString("pt-PT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+  $("vd-estado").textContent = `Números de ${quando} · atualizam sozinhos de hora a hora.`;
 }
 $("vd-periodos").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-p]"); if (!b) return;
