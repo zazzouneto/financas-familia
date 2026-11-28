@@ -1650,13 +1650,22 @@ async function gcConta(path, periodo) {
   const k = path + "|" + periodo;
   if (vdCache[k] && Date.now() - vdCache[k].t < 10 * 60000) return vdCache[k].v;
   const q = periodo ? `?start=${periodo}` : "";
-  const r = await fetch(`${GC_BASE}/counter/${encodeURIComponent(path)}.json${q}`, { cache: "no-store" });
+  let r;
+  try { r = await fetch(`${GC_BASE}/counter/${encodeURIComponent(path)}.json${q}`, { cache: "no-store" }); }
+  catch (e) { const er = new Error("rede"); er.tipo = "rede"; throw er; }
   let v;
   if (r.status === 404) v = 0;
-  else if (!r.ok) throw new Error("HTTP " + r.status);
+  else if (!r.ok) { const er = new Error("HTTP " + r.status); er.tipo = "http"; er.status = r.status; throw er; }
   else v = parseInt(String((await r.json()).count || "0").replace(/\D/g, ""), 10) || 0;
   vdCache[k] = { v, t: Date.now() };
   return v;
+}
+async function gcDiagnostico() {
+  try {
+    const r = await fetch(`${GC_BASE}/counter/TOTAL.json`, { cache: "no-store" });
+    let corpo = ""; try { corpo = (await r.text()).slice(0, 120); } catch (e) {}
+    return `TOTAL → HTTP ${r.status} ${corpo ? "· " + corpo : ""}`;
+  } catch (e) { return `TOTAL → bloqueado antes de chegar ao GoatCounter (${e.name}: ${e.message})`; }
 }
 function vdCartoes(lista, valores) {
   return lista.map((x, i) => `<div class="kpi"><span>${esc(x.nome)}</span><strong>${valores[i] == null ? "—" : valores[i].toLocaleString("pt-PT")}</strong><small>${esc(x.nota)}</small></div>`).join("");
@@ -1672,9 +1681,10 @@ async function renderVendas() {
   $("vd-funil").innerHTML = vdCartoes(VD_FUNIL, vals.slice(0, VD_FUNIL.length));
   $("vd-uso").innerHTML = vdCartoes(VD_USO, vals.slice(VD_FUNIL.length));
   const falhas = res.filter(r => r.status === "rejected").length;
+  const erros = [...new Set(res.filter(r => r.status === "rejected").map(r => r.reason?.message || "?"))].join(", ");
   const tudoZero = vals.every(v => v === 0);
   $("vd-estado").innerHTML = falhas === todos.length
-    ? `Não consegui ler o contador. No GoatCounter, ative <b>Settings → Allow adding visitor counts on your website</b> e confirme que o código é <b>zazzou</b>.`
+    ? `Não consegui ler o contador (${esc(erros)}). Diagnóstico: <code>${esc(await gcDiagnostico())}</code>`
     : tudoZero ? `Ainda sem registos neste período. Se já houve visitas, confirme que <b>Allow adding visitor counts on your website</b> está ativo no GoatCounter.`
     : `Atualizado às ${new Date().toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}.` + (falhas ? ` (${falhas} contador(es) sem resposta.)` : "");
 }
