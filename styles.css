@@ -404,3 +404,12 @@ details.plano tr.pago td { opacity: .5; }
 .vd-sec { margin: 22px 2px 10px; font-size: 14px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
 .vd-kpis .kpi strong { font-size: 28px; }
 .vd-kpis .kpi small { color: var(--muted); }
+
+/* Vendas: destaque do dia */
+.vd-hoje { margin-top: 14px; display: grid; grid-template-columns: auto 1fr; gap: 6px 22px; align-items: center; padding: 20px 22px; border-radius: 18px; background: linear-gradient(135deg, #4b0c8f, #6a12c4 60%, #8f3ee8); color: #fff; box-shadow: 0 12px 30px rgba(90,15,181,.25); }
+.vd-hoje .vh-num { font-size: 52px; font-weight: 800; line-height: 1; letter-spacing: -.03em; grid-row: span 2; }
+.vd-hoje .vh-tit { font-size: 15px; font-weight: 700; }
+.vd-hoje .vh-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.vd-hoje .vh-chips span { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 4px 10px; font-size: 13px; }
+.vd-hoje .vh-chips b { font-weight: 800; }
+@media (max-width: 480px) { .vd-hoje { grid-template-columns: 1fr; } .vd-hoje .vh-num { grid-row: auto; } }

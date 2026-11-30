@@ -1679,6 +1679,16 @@ async function renderVendas() {
   catch (e) { $("vd-estado").textContent = NO_CLAUDE ? "Ainda sem números: chegam com a próxima atualização da tarefa." : `Não consegui ler as estatísticas (${e.message}). Tente daqui a pouco.`; return; }
   if (viewAtual !== "vendas") return;
   const d = (st.periodos || {})[per] || {};
+  const h = (st.periodos || {}).hoje;
+  $("vd-hoje").hidden = !h;
+  if (h) {
+    const dia = st.atualizado ? new Date(st.atualizado).toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit" }) : "";
+    const ehHoje = st.atualizado && st.atualizado.slice(0, 10) === new Date().toISOString().slice(0, 10);
+    const chip = (n, txt) => `<span><b>${(n || 0).toLocaleString("pt-PT")}</b> ${txt}</span>`;
+    $("vd-hoje").innerHTML = `<div class="vh-num">${(h.TOTAL || 0).toLocaleString("pt-PT")}</div>
+      <div class="vh-tit">${ehHoje ? "acessos hoje" : `acessos em ${dia}`}</div>
+      <div class="vh-chips">${chip(h["/app"], "usaram o app")}${chip(h["token-ativado"], "ativaram token")}${chip(h["/ativar"], "no ecrã do token")}${chip(h["/zazzous-finance/comprar.html"], "na página de venda")}${chip(h["/zazzous-finance/manual.html"], "no manual")}</div>`;
+  }
   $("vd-funil").innerHTML = vdCartoes(VD_FUNIL, VD_FUNIL.map(x => d[x.p] ?? 0));
   $("vd-uso").innerHTML = vdCartoes(VD_USO, VD_USO.map(x => d[x.p] ?? 0));
   const quando = st.atualizado ? new Date(st.atualizado).toLocaleString("pt-PT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
