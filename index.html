@@ -8,7 +8,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0b0f0d">
-  <link rel="stylesheet" href="styles.css?v=30">
+  <link rel="stylesheet" href="styles.css?v=31">
   <script>try{document.documentElement.dataset.tema=localStorage.getItem("fin_tema")||"roxo"}catch(e){document.documentElement.dataset.tema="roxo"}</script>
 </head>
 <body>
@@ -220,6 +220,10 @@
         <p class="muted small" id="vd-estado" style="margin:0">A carregar…</p>
       </div>
       <div class="vd-hoje" id="vd-hoje" hidden></div>
+      <div class="card vd-graf-card" id="vd-graf-card" hidden>
+        <div class="card-head"><h3>Utilizadores por dia</h3><span class="muted small" id="vd-graf-legenda"></span></div>
+        <div id="vd-graf"></div>
+      </div>
       <h4 class="vd-sec">Funil de vendas</h4>
       <div class="kpis vd-kpis" id="vd-funil"></div>
       <h4 class="vd-sec">Uso do app</h4>
@@ -319,6 +323,6 @@
     </form>
   </div>
   <div id="toast" class="toast" hidden></div>
-  <script src="app.js?v=33"></script>
+  <script src="app.js?v=34"></script>
 </body>
 </html>

@@ -1680,15 +1680,25 @@ async function renderVendas() {
   if (viewAtual !== "vendas") return;
   const d = (st.periodos || {})[per] || {};
   const h = (st.periodos || {}).hoje;
-  $("vd-hoje").hidden = !h;
-  if (h) {
+  const chip = (n, txt) => `<span><b>${(n || 0).toLocaleString("pt-PT")}</b> ${txt}</span>`;
+  const ehHoje = st.atualizado && st.atualizado.slice(0, 10) === new Date().toISOString().slice(0, 10);
+  // O contador chega com horas de atraso: se hoje ainda está a zero, mostra o último dia com dados.
+  const diasComDados = Object.keys(st.diario || {}).sort().filter(d => (st.diario[d].total || 0) > 0);
+  const ultimoDia = diasComDados[diasComDados.length - 1];
+  if (h && (h.TOTAL || 0) > 0) {
+    $("vd-hoje").hidden = false;
     const dia = st.atualizado ? new Date(st.atualizado).toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit" }) : "";
-    const ehHoje = st.atualizado && st.atualizado.slice(0, 10) === new Date().toISOString().slice(0, 10);
-    const chip = (n, txt) => `<span><b>${(n || 0).toLocaleString("pt-PT")}</b> ${txt}</span>`;
     $("vd-hoje").innerHTML = `<div class="vh-num">${(h.TOTAL || 0).toLocaleString("pt-PT")}</div>
       <div class="vh-tit">${ehHoje ? "acessos hoje" : `acessos em ${dia}`}</div>
       <div class="vh-chips">${chip(h["/app"], "usaram o app")}${chip(h["token-ativado"], "ativaram token")}${chip(h["/ativar"], "no ecrã do token")}${chip(h["/zazzous-finance/comprar.html"], "na página de venda")}${chip(h["/zazzous-finance/manual.html"], "no manual")}</div>`;
-  }
+  } else if (ultimoDia) {
+    const u = st.diario[ultimoDia];
+    $("vd-hoje").hidden = false;
+    $("vd-hoje").innerHTML = `<div class="vh-num">${(u.total || 0).toLocaleString("pt-PT")}</div>
+      <div class="vh-tit">acessos em ${ultimoDia.slice(8, 10)}/${ultimoDia.slice(5, 7)} <span style="font-weight:500;opacity:.8">· hoje ainda sem dados</span></div>
+      <div class="vh-chips">${chip(u.app, "usaram o app")}${chip(u.ativados, "ativaram token")}</div>`;
+  } else $("vd-hoje").hidden = true;
+  desenharGraficoDiario(st.diario);
   $("vd-funil").innerHTML = vdCartoes(VD_FUNIL, VD_FUNIL.map(x => d[x.p] ?? 0));
   $("vd-uso").innerHTML = vdCartoes(VD_USO, VD_USO.map(x => d[x.p] ?? 0));
   const quando = st.atualizado ? new Date(st.atualizado).toLocaleString("pt-PT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
@@ -1698,3 +1708,37 @@ $("vd-periodos").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-p]"); if (!b) return;
   vdPeriodo = b.dataset.p; renderVendas();
 });
+
+
+/* Gráfico de linha: pessoas que usaram o app por dia, ativações e acessos (dados de stats.json → fin/stats). */
+function desenharGraficoDiario(diario) {
+  let dias = Object.keys(diario || {}).sort();
+  // O contador chega com atraso: um último dia ainda a zero não entra no gráfico.
+  const ult = dias[dias.length - 1];
+  if (ult && !diario[ult].total && !diario[ult].app && !diario[ult].ativados) dias = dias.slice(0, -1);
+  $("vd-graf-card").hidden = dias.length < 2;
+  if (dias.length < 2) return;
+  const SER = [
+    { k: "total", nome: "Acessos", cor: "#b58cf0" },
+    { k: "app", nome: "Usaram o app", cor: "#6a12c4" },
+    { k: "ativados", nome: "Ativaram token", cor: "#1fa855" },
+  ];
+  const W = 420, H = 220, ml = 26, mr = 14, mt = 22, mb = 28;
+  const max = Math.max(1, ...dias.flatMap(d => SER.map(s => diario[d][s.k] || 0)));
+  const passo = max <= 5 ? 1 : max <= 12 ? 2 : max <= 30 ? 5 : 10, topo = Math.ceil(max / passo) * passo;
+  const x = (i) => ml + (W - ml - mr) * (dias.length === 1 ? 0.5 : i / (dias.length - 1));
+  const y = (v) => mt + (H - mt - mb) * (1 - v / topo);
+  let g = "";
+  for (let v = 0; v <= topo; v += passo) g += `<line class="g-eixo" x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}"/><text class="g-txt" x="${ml - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  const cada = Math.ceil(dias.length / 8);
+  dias.forEach((d, i) => { if (i % cada === 0 || i === dias.length - 1) g += `<text class="g-txt" x="${x(i)}" y="${H - 8}" text-anchor="middle">${d.slice(8, 10)}/${d.slice(5, 7)}</text>`; });
+  SER.forEach(s => {
+    const pts = dias.map((d, i) => `${x(i).toFixed(1)},${y(diario[d][s.k] || 0).toFixed(1)}`).join(" ");
+    g += `<polyline points="${pts}" fill="none" stroke="${s.cor}" stroke-width="${s.k === "app" ? 3 : 2}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    dias.forEach((d, i) => { const v = diario[d][s.k] || 0; g += `<circle cx="${x(i)}" cy="${y(v)}" r="${s.k === "app" ? 4 : 3}" fill="${s.cor}"><title>${s.nome} ${d.slice(8, 10)}/${d.slice(5, 7)}: ${v}</title></circle>`; });
+  });
+  // valores da linha principal (pessoas que usaram o app)
+  dias.forEach((d, i) => { const v = diario[d].app || 0; g += `<text class="g-val" x="${x(i)}" y="${y(v) - 9}" text-anchor="middle" fill="#6a12c4">${v}</text>`; });
+  $("vd-graf").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Utilizadores por dia">${g}</svg>`;
+  $("vd-graf-legenda").innerHTML = SER.slice().reverse().map(s => `<span class="vd-leg"><i style="background:${s.cor}"></i>${s.nome}</span>`).join("");
+}

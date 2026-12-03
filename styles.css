@@ -413,3 +413,12 @@ details.plano tr.pago td { opacity: .5; }
 .vd-hoje .vh-chips span { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 4px 10px; font-size: 13px; }
 .vd-hoje .vh-chips b { font-weight: 800; }
 @media (max-width: 480px) { .vd-hoje { grid-template-columns: 1fr; } .vd-hoje .vh-num { grid-row: auto; } }
+
+/* Vendas: gráfico de utilizadores por dia */
+.vd-graf-card { margin-top: 14px; }
+#vd-graf svg { width: 100%; height: auto; display: block; overflow: visible; }
+#vd-graf .g-eixo { stroke: var(--border); stroke-width: 1; }
+#vd-graf .g-txt { fill: var(--muted); font-size: 12px; }
+#vd-graf .g-val { font-size: 13px; font-weight: 800; }
+.vd-leg { display: inline-flex; align-items: center; gap: 6px; margin-left: 12px; }
+.vd-leg i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
